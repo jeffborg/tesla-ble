@@ -1,0 +1,86 @@
+name: Fork - sync upstream release
+
+# Merges the newest yoziru/tesla-ble release tag into this fork, re-applies the
+# fork patch (scripts/fork/apply_patches.py) and opens a PR. Merging that PR
+# triggers fork-tag.yml, which tags <upstream>-power.N for esphome to pin.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: "Upstream tag to sync (default: newest vX.Y.Z)"
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve upstream tag
+        id: tag
+        env:
+          RAW_TAG: ${{ github.event.inputs.upstream_tag }}
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/yoziru/tesla-ble.git
+          git fetch --no-tags upstream '+refs/tags/v*:refs/tags/upstream/v*'
+          TAG="${RAW_TAG:-$(git tag -l 'upstream/v*' | sed 's#^upstream/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)}"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid upstream tag: $TAG"; exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if [ "$TAG" = "$(cat FORK_UPSTREAM)" ]; then
+            echo "Already on $TAG"; echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.tag.outputs.skip == 'false'
+        with:
+          python-version: "3.13"
+
+      - name: Merge upstream and re-apply fork patch
+        if: steps.tag.outputs.skip == 'false'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Upstream wins conflicts (proto/generated files); the patch script
+          # then re-inserts the fork fields and regenerates.
+          git merge --no-edit -X theirs "upstream/$TAG"
+          NANOPB=$(grep -oE 'nanopb-[0-9.]+' generated/src/vehicle.pb.c | head -1 | cut -d- -f2)
+          pip install "nanopb==$NANOPB" grpcio-tools "clang-format==21.*"
+          python3 scripts/fork/apply_patches.py
+          echo "$TAG" > FORK_UPSTREAM
+
+      - name: Run tests
+        if: steps.tag.outputs.skip == 'false'
+        run: ./scripts/run_tests.sh
+
+      - name: Create pull request
+        if: steps.tag.outputs.skip == 'false'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: "sync/upstream-${{ steps.tag.outputs.tag }}"
+          delete-branch: true
+          commit-message: "fork: re-apply power-mode patch on ${{ steps.tag.outputs.tag }}"
+          title: "Sync upstream ${{ steps.tag.outputs.tag }}"
+          body: |
+            Merges yoziru/tesla-ble `${{ steps.tag.outputs.tag }}` and re-applies
+            `scripts/fork/apply_patches.py` (ChargeState 191/194). Tests passed in the sync job.
+
+            Merging tags `${{ steps.tag.outputs.tag }}-power.1`; bump the esphome fork's
+            `tesla-ble` ref to it.
+          labels: upstream-sync
