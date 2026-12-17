@@ -402,6 +402,9 @@ message ChargeState {
     oneof optional_home_location { LatLong home_location = 176; }
     oneof optional_work_location { LatLong work_location = 177; }
     oneof optional_outlet_max_timer_minutes { int32 outlet_max_timer_minutes = 178; }
+    // Fork (jeffborg/tesla-ble): undocumented, see scripts/fork/apply_patches.py
+    oneof optional_low_power_mode { bool low_power_mode = 191; }
+    oneof optional_keep_accessory_power_mode { bool keep_accessory_power_mode = 194; }
 }
 
 message ManagedChargingState {

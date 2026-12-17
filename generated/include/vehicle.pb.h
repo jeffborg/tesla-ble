@@ -867,6 +867,14 @@ typedef struct _CarServer_ChargeState {
   union {
     int32_t outlet_max_timer_minutes;
   } optional_outlet_max_timer_minutes;
+  pb_size_t which_optional_low_power_mode;
+  union {
+    bool low_power_mode;
+  } optional_low_power_mode;
+  pb_size_t which_optional_keep_accessory_power_mode;
+  union {
+    bool keep_accessory_power_mode;
+  } optional_keep_accessory_power_mode;
 } CarServer_ChargeState;
 
 typedef struct _CarServer_LocationState_GPSCoordinateType {
@@ -1667,6 +1675,8 @@ extern "C" {
    0,     {0}, \
    0,     {CarServer_LatLong_init_default}, \
    0,     {CarServer_LatLong_init_default}, \
+   0,     {0}, \
+   0,     {0}, \
    0,     {0}}
 #define CarServer_ChargeState_CableType_init_default \
   { \
@@ -1921,6 +1931,8 @@ extern "C" {
    0,     {0}, \
    0,     {CarServer_LatLong_init_zero}, \
    0,     {CarServer_LatLong_init_zero}, \
+   0,     {0}, \
+   0,     {0}, \
    0,     {0}}
 #define CarServer_ChargeState_CableType_init_zero \
   { \
@@ -2217,6 +2229,8 @@ extern "C" {
 #define CarServer_ChargeState_home_location_tag 176
 #define CarServer_ChargeState_work_location_tag 177
 #define CarServer_ChargeState_outlet_max_timer_minutes_tag 178
+#define CarServer_ChargeState_low_power_mode_tag 191
+#define CarServer_ChargeState_keep_accessory_power_mode_tag 194
 #define CarServer_LocationState_GPSCoordinateType_GCJ_tag 1
 #define CarServer_LocationState_GPSCoordinateType_WGS_tag 2
 #define CarServer_LocationState_native_type_tag 8
@@ -2845,7 +2859,12 @@ extern "C" {
   X(a, STATIC, ONEOF, INT32, \
     (optional_outlet_max_timer_minutes, outlet_max_timer_minutes, \
      optional_outlet_max_timer_minutes.outlet_max_timer_minutes), \
-    178)
+    178) \
+  X(a, STATIC, ONEOF, BOOL, (optional_low_power_mode, low_power_mode, optional_low_power_mode.low_power_mode), 191) \
+  X(a, STATIC, ONEOF, BOOL, \
+    (optional_keep_accessory_power_mode, keep_accessory_power_mode, \
+     optional_keep_accessory_power_mode.keep_accessory_power_mode), \
+    194)
 #define CarServer_ChargeState_CALLBACK NULL
 #define CarServer_ChargeState_DEFAULT NULL
 #define CarServer_ChargeState_charging_state_MSGTYPE CarServer_ChargeState_ChargingState

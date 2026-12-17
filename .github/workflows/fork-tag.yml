@@ -1,0 +1,35 @@
+name: Fork - tag release
+
+# Tags main as <FORK_UPSTREAM>-power.N whenever the fork's patch or upstream
+# base changes, so the esphome fork can pin an immutable ref.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - FORK_UPSTREAM
+      - proto/**
+      - generated/**
+      - scripts/fork/**
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          set -euo pipefail
+          BASE=$(cat FORK_UPSTREAM)
+          if git tag --points-at HEAD | grep -q "^${BASE}-power\."; then
+            echo "HEAD already tagged"; exit 0
+          fi
+          N=$(( $(git tag -l "${BASE}-power.*" | sed "s/^${BASE}-power\.//" | sort -n | tail -1 || echo 0) + 1 ))
+          git tag "${BASE}-power.${N}"
+          git push origin "${BASE}-power.${N}"
+          echo "Tagged ${BASE}-power.${N}"
